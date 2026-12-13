@@ -277,6 +277,14 @@ function GestionClientes({
   const [filtroDia, setFiltroDia] = useState("todos");
   const [modoNuevo, setModoNuevo] = useState(false);
   const [editandoId, setEditandoId] = useState(null);
+  const [modoSeleccionWA, setModoSeleccionWA] = useState(false);
+  const [seleccionadosWA, setSeleccionadosWA] = useState(() => new Set());
+  const [envioWA, setEnvioWA] = useState(null);
+  const toggleWA = id => setSeleccionadosWA(prev => {
+    const n = new Set(prev);
+    if (n.has(id)) n.delete(id);else n.add(id);
+    return n;
+  });
   const [cambioId, setCambioId] = useState(null);
   const [clienteMoviendo, setClienteMoviendo] = useState(null); // id del cliente "levantado", esperando destino (mismo día)
 
@@ -392,7 +400,13 @@ function GestionClientes({
       });
       if (window.confirm("¿Reordenar todos los clientes eliminando los huecos?")) onReordenarTodo(compactados);
     }
-  }, "↺ Reordenar")), /*#__PURE__*/React.createElement("p", {
+  }, "↺ Reordenar"), window.FlcBotonWA && /*#__PURE__*/React.createElement(window.FlcBotonWA, {
+    activo: modoSeleccionWA,
+    onClick: () => {
+      setModoSeleccionWA(!modoSeleccionWA);
+      setSeleccionadosWA(new Set());
+    }
+  })), /*#__PURE__*/React.createElement("p", {
     style: {
       fontSize: 11,
       color: clienteMoviendo ? "var(--color-text-warning)" : "var(--color-text-tertiary)",
@@ -487,8 +501,11 @@ function GestionClientes({
       gap: 10,
       cursor: onVerDetalle ? "pointer" : "default"
     },
-    onClick: () => onVerDetalle && onVerDetalle(c)
-  }, /*#__PURE__*/React.createElement("div", {
+    onClick: () => modoSeleccionWA ? toggleWA(c.id) : onVerDetalle && onVerDetalle(c)
+  }, modoSeleccionWA && window.FlcCasillaWA && /*#__PURE__*/React.createElement(window.FlcCasillaWA, {
+    marcado: seleccionadosWA.has(c.id),
+    onClick: () => toggleWA(c.id)
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       width: 32,
       height: 32,
@@ -766,6 +783,32 @@ function GestionClientes({
     onGuardarFoto: b64 => onEditar(fotoClienteId, {
       foto: b64
     })
+  }), modoSeleccionWA && window.FlcBarraWA && /*#__PURE__*/React.createElement(window.FlcBarraWA, {
+    cantidad: seleccionadosWA.size,
+    totalVisibles: filtrados.length,
+    onMarcarTodos: () => setSeleccionadosWA(new Set(filtrados.map(x => x.id))),
+    onEnviar: mensaje => setEnvioWA({
+      mensaje,
+      cola: clientes.filter(x => seleccionadosWA.has(x.id)),
+      indice: 0
+    })
+  }), modoSeleccionWA && /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 190
+    }
+  }), envioWA && window.FlcEnvioWA && /*#__PURE__*/React.createElement(window.FlcEnvioWA, {
+    envio: envioWA,
+    onSiguiente: () => {
+      if (envioWA.indice + 1 >= envioWA.cola.length) {
+        setEnvioWA(null);
+        setModoSeleccionWA(false);
+        setSeleccionadosWA(new Set());
+      } else setEnvioWA({
+        ...envioWA,
+        indice: envioWA.indice + 1
+      });
+    },
+    onCerrar: () => setEnvioWA(null)
   }));
 }
 function CargaGPSMasiva({

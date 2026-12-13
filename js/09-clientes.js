@@ -2428,7 +2428,7 @@ function DetalleCliente({
       }, (() => {
         const esMixto = v.pago === "mixto" && (Number(v.montoEfec) || 0) > 0 && (Number(v.montoTrans) || 0) > 0;
         return esMixto ? `Mixto · ef ${fmt(v.montoEfec)} + tr ${fmt(v.montoTrans)}` : v.pago;
-      })(), v.desc > 0 ? ` · desc. ${fmt(v.desc)}` : "", v.saldoAplicado > 0 ? ` · saldo apl. ${fmt(v.saldoAplicado)}` : "", v.obs ? ` · ${v.obs.replace(/\s*\[Mixto:[^\]]*\]/g, "")}` : ""), (v.envPrest?.length > 0 || v.envDev?.length > 0) && /*#__PURE__*/React.createElement("div", {
+      })(), v.desc > 0 ? ` · desc. ${fmt(v.desc)}` : "", v.saldoAplicado > 0 ? ` · saldo apl. ${fmt(v.saldoAplicado)}` : "", v.obs ? ` · ${v.obs.replace(/\s*\[Mixto:[^\]]*\]/g, "")}` : "", window.flcTextoFiado ? window.flcTextoFiado(v) : ""), (v.envPrest?.length > 0 || v.envDev?.length > 0) && /*#__PURE__*/React.createElement("div", {
         style: {
           fontSize: 11,
           color: "var(--color-text-warning)",

@@ -105,6 +105,7 @@ function SelectorFecha({
   ventas,
   noVisitas,
   onSeleccionar,
+  onIrGeneral,
   onVolver
 }) {
   const fechas = getFechasDelAnio(dia);
@@ -231,7 +232,11 @@ function SelectorFecha({
         style: s.badge("warning")
       }, nVisitas, " visitas s/venta"), tienePlanilla && /*#__PURE__*/React.createElement("span", {
         style: s.badge("info")
-      }, "planilla ✓"))), /*#__PURE__*/React.createElement("span", {
+      }, "planilla ✓"), onIrGeneral && window.FlcBotonGeneral && /*#__PURE__*/React.createElement(window.FlcBotonGeneral, {
+        planillas: planillas,
+        fecha: fk,
+        onIr: () => onIrGeneral(fk, f)
+      }))), /*#__PURE__*/React.createElement("span", {
         style: {
           color: "var(--color-text-tertiary)"
         }
@@ -1199,6 +1204,13 @@ function PantallaPINIndividual({
       setBioMsg("No se pudo leer la huella. Usá tu PIN.");
     }
   };
+  // Al abrir, si la huella está activada, la pide sola; si falla, queda el PIN.
+  React.useEffect(() => {
+    if (!puedeBio || !bioOn) return;
+    bioVerificar().then(ok => {
+      if (ok) onOk();
+    }).catch(() => {});
+  }, []);
   const activarHuella = async () => {
     setBioMsg("");
     try {

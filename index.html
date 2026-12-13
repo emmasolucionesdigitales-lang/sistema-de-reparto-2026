@@ -155,7 +155,7 @@
     // ════════════════════════════════════════════════════════════════
     const SR_LISTAS = ["clientes","ventas","productos","recordatorios","noVisitas","perdidas"];
     const SR_MAPAS  = { planillas:"planillas", stock:"stock", cargasDia:"cargasDia", zonasReparto:"zonasReparto", mantVeh:"mantVeh", histPrecios:"histPrecios" };
-    const SR_CONFIG_KEYS = ["horaAvisoCierre","horasAvisoTrans","diasAvisoMant"];
+    const SR_CONFIG_KEYS = ["horaAvisoCierre","horasAvisoTrans","diasAvisoMant","costosVehiculo","casaUbicacion"];
     const SR_ID_FN = { noVisitas: v => `${v.clienteId}_${v.dia}_${v.fecha}` };
 
     function _srBase(id) { return db.collection("users").doc(id); }
@@ -441,22 +441,44 @@
       setTimeout(procesar, 4000);
     })();
   </script>
+  <script>
+// Prefijo de las claves nuevas de esta app (Individual y Múltiple comparten
+// el mismo sitio y el mismo almacenamiento del navegador).
+window.FLC_PFX = "ind";
+// Registro de errores para la pantalla de Diagnóstico (últimos 50, solo en este celular).
+(function () {
+  var KEY = window.FLC_PFX + "_errores_v1";
+  window.logError = function (contexto, e) {
+    try {
+      var lista = JSON.parse(localStorage.getItem(KEY) || "[]");
+      lista.unshift({ contexto: contexto || "error", mensaje: (e && e.message) || String(e), stack: (e && e.stack) || "", fecha: new Date().toLocaleString("es-AR") });
+      if (lista.length > 50) lista.length = 50;
+      localStorage.setItem(KEY, JSON.stringify(lista));
+    } catch (_) {}
+  };
+  window.flcGetErrores = function () { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (_) { return []; } };
+  window.flcLimpiarErrores = function () { try { localStorage.removeItem(KEY); } catch (_) {} };
+  window.addEventListener("error", function (ev) { try { window.logError("error", ev.error || { message: ev.message }); } catch (_) {} });
+  window.addEventListener("unhandledrejection", function (ev) { try { window.logError("promesa", (ev.reason && ev.reason.message) ? ev.reason : { message: String(ev.reason) }); } catch (_) {} });
+})();
+</script>
   <script src="js/01-temas.js?v=20260811d"></script>
   <script src="js/02-constantes.js?v=20260811d"></script>
   <script src="js/03-tags.js?v=20260811d"></script>
   <script src="js/04-utils.js?v=20260811d"></script>
   <script src="js/05-componentes.js?v=20260811d"></script>
-  <script src="js/06-portada.js?v=20260811d"></script>
+  <script src="js/06-portada.js?v=20261213f"></script>
   <script src="js/07-stock.js?v=20260811d"></script>
-  <script src="js/08-menu.js?v=20261213d"></script>
-  <script src="js/09-clientes.js?v=20260811d"></script>
+  <script src="js/08-menu.js?v=20261213f"></script>
+  <script src="js/09-clientes.js?v=20261213f"></script>
   <script src="js/10-ventas.js?v=20260811d"></script>
   <script src="js/11-promocion.js?v=20260811d"></script>
-  <script src="js/12-gestion.js?v=20260811d"></script>
+  <script src="js/12-gestion.js?v=20261213f"></script>
   <script src="js/13-resumen.js?v=20260811d"></script>
-  <script src="js/14-config.js?v=20261213d"></script>
+  <script src="js/14-config.js?v=20261213f"></script>
   <script src="js/15-agenda.js?v=20260811d"></script>
-  <script src="js/16-app.js?v=20261213d"></script>
+  <script src="js/20-funciones-lc.js?v=20261213f"></script>
+  <script src="js/16-app.js?v=20261213f"></script>
 
   <!-- Render -->
   <script>

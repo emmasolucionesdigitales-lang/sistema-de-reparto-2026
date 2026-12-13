@@ -727,7 +727,7 @@ function MenuDias({
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "grid",
-      gridTemplateColumns: "1fr 1fr 1fr",
+      gridTemplateColumns: "1fr 1fr 1fr 1fr",
       gap: 8,
       paddingBottom: 8
     }
@@ -749,6 +749,12 @@ function MenuDias({
     fn: () => onConfig && onConfig("precios"),
     bg: "#3a3f4b",
     desc: "Ajustes"
+  }, {
+    ico: "📈",
+    lbl: "Ganancia",
+    fn: () => window._flcIrA && window._flcIrA("gananciaNeta"),
+    bg: "#5b3f8c",
+    desc: "Neta · km"
   }].map(({
     ico,
     lbl,
@@ -764,7 +770,7 @@ function MenuDias({
       alignItems: "center",
       justifyContent: "center",
       gap: 4,
-      padding: "18px 8px",
+      padding: "14px 4px",
       borderRadius: 14,
       cursor: "pointer",
       border: "none",
@@ -774,11 +780,11 @@ function MenuDias({
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 30
+      fontSize: 26
     }
   }, ico), /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 14,
+      fontSize: 12.5,
       fontWeight: 700
     }
   }, lbl), /*#__PURE__*/React.createElement("span", {
@@ -3140,7 +3146,11 @@ const guardarCapacidadFija = (pk, valorStr) => {
       fontWeight: 500,
       color: ganancia >= 0 ? "var(--color-text-success)" : "var(--color-text-danger)"
     }
-  }, fmt(ganancia))))), /*#__PURE__*/React.createElement("button", {
+  }, fmt(ganancia))), window.FlcLineaVehiculo && /*#__PURE__*/React.createElement(window.FlcLineaVehiculo, {
+    fecha: fecha,
+    ventas: ventas,
+    clientes: clientes
+  }))), /*#__PURE__*/React.createElement("button", {
     style: s.btnPrimary,
     onClick: () => {
       onGuardar({...datos, efectivo: String(Math.round(cobEfectivo)), fiado: String(Math.round(cobFiado)), retenciones: String(cobTransDesc)});
