@@ -1478,7 +1478,8 @@ function PlanillaDelDia({
   onEditarCliente,
   onPerdidaCliente,
   onConfirmarTransfer,
-  onEditarCarga
+  onEditarCarga,
+  planillasPorDiaFecha
 }) {
   const [enviosInforme, setEnviosInforme] = React.useState(() => Number(localStorage.getItem(`sr_informe_${fecha}_${dia}`) || 0));
   const [enviandoCierre, setEnviandoCierre] = React.useState(false);
@@ -1489,7 +1490,16 @@ function PlanillaDelDia({
   const ventasPropias = todasFecha.filter(v => clientesDia.has(v.clienteId));
   // Extras = cualquier venta de ese fecha que NO sea de un cliente del día
   //   incluye: clientes de otros días, cobros de deuda de cualquier día
-  const ventasExtraDia = todasFecha.filter(v => !clientesDia.has(v.clienteId));
+  // Portado de La Catalina (2026-12-09, corregido 2026-12-11): lo cobrado
+  // a un cliente de OTRO día suma acá, salvo que ese otro día tenga su
+  // propia planilla iniciada en esta misma fecha (se hizo su ruta aparte):
+  // ahí se ve solo en su planilla, nunca mezclado.
+  const clientesPorIdExtra = new Map((clientes || []).map(c => [c.id, c]));
+  const diaDeVentaExtra = v => {
+    const cExtra = clientesPorIdExtra.get(v.clienteId);
+    return cExtra ? cExtra.dia : "(sin día)";
+  };
+  const ventasExtraDia = todasFecha.filter(v => !clientesDia.has(v.clienteId) && !(planillasPorDiaFecha || {})[`${diaDeVentaExtra(v)}_${fecha}`]?.iniciado);
   // Pedido de Guillermo (19/11/2026, portado de La Catalina): el cierre
   // del dia usaba 3 claves cortas fijas (soda/b10/b20) sin relacion con
   // las de stock, y dejaba afuera cualquier producto nuevo. Ahora se arma
@@ -1633,6 +1643,32 @@ function PlanillaDelDia({
     gastos: d.gastos.filter((_, j) => j !== i)
   }));
   const totalGastos = (datos.gastos || []).reduce((a, g) => a + num(g.monto), 0);
+  // ── Envío a Emma Control comercial (13/12/2026, igual que Multi) ──
+  // Antes el cierre llamaba a una función que no existía y no llegaba
+  // nada. Ahora, al guardar la planilla y al cerrar el día, se manda lo
+  // cobrado (efectivo neto de lo que se repone, transferencias netas del
+  // 2,5%) y los gastos confirmados. Los cobros de deuda que van aparte
+  // (uno por uno, ver index.html) se descuentan para no contarlos dos veces.
+  const enviarAEmmaControl = () => {
+    try {
+      if (!window.srECC || !localStorage.getItem("lc_ec_token")) return;
+      const montoV = v => (v.pagadoNum != null ? v.pagadoNum : v.neto) || 0;
+      const aparte = (lista, pago) => lista.filter(v => window.srECC.esAparte(v) && v.pago === pago).reduce((a, v) => a + montoV(v), 0);
+      const trPropia = cobTransBruto - aparte(ventasPropias, "transferencia");
+      const trExtra = extraTrans - aparte(ventasExtraDia, "transferencia");
+      const efectivo = Math.round(cobEfectivo + extraEfectivo - aparte(ventasPropias, "contado") - aparte(ventasExtraDia, "contado") - totalVentaLlenar);
+      const transferencia = Math.round(trPropia - Math.round(trPropia * 0.025) + trExtra - Math.round(trExtra * 0.025));
+      const gastosEC = (datos.gastos || []).filter(g => g.confirmado && num(g.monto) > 0).map(g => ({
+        desc: (g.cat ? g.cat.charAt(0).toUpperCase() + g.cat.slice(1) : "Gasto") + (g.desc ? " · " + g.desc : "") + " (reparto)",
+        monto: num(g.monto),
+        cat: g.cat ? g.cat.charAt(0).toUpperCase() + g.cat.slice(1) : "Otros",
+        metodo: "efectivo"
+      }));
+      window.srECC.enviarPlanilla(fecha, dia, "", { efectivo, transferencia }, gastosEC);
+    } catch (e) {
+      console.error("Envío a Emma Control:", e);
+    }
+  };
   const efectivo = num(datos.efectivo),
     fiado = num(datos.fiado),
     retenciones = num(datos.retenciones);
@@ -1905,6 +1941,7 @@ const guardarCapacidadFija = (pk, valorStr) => {
     // planilla (sin popup que interrumpa) para que el dueño revise el
     // arqueo del día y recién ahí, con el botón "Enviar informe" ya
     // habilitado, decida mandarlo.
+    enviarAEmmaControl();
     setMostrarCierre(false);
     setMostrarConfirmDeposito(false);
   };
@@ -2863,7 +2900,7 @@ const guardarCapacidadFija = (pk, valorStr) => {
         fontWeight: 500,
         color: "var(--color-text-info)"
       }
-    }, fmt(v.pago === "mixto" ? Number(v.montoTrans) || 0 : (v.pagadoNum != null ? v.pagadoNum : v.neto) || 0)));
+    }, fmt(v.pago === "fiado" ? v.neto || 0 : v.pago === "mixto" ? Number(v.montoTrans) || 0 : (v.pagadoNum != null ? v.pagadoNum : v.neto) || 0)));
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -3105,7 +3142,10 @@ const guardarCapacidadFija = (pk, valorStr) => {
     }
   }, fmt(ganancia))))), /*#__PURE__*/React.createElement("button", {
     style: s.btnPrimary,
-    onClick: () => onGuardar({...datos, efectivo: String(Math.round(cobEfectivo)), fiado: String(Math.round(cobFiado)), retenciones: String(cobTransDesc)})
+    onClick: () => {
+      onGuardar({...datos, efectivo: String(Math.round(cobEfectivo)), fiado: String(Math.round(cobFiado)), retenciones: String(cobTransDesc)});
+      enviarAEmmaControl();
+    }
   }, "Guardar planilla"), !yaCerrado ? /*#__PURE__*/React.createElement("button", {
     style: {
       width: "100%",

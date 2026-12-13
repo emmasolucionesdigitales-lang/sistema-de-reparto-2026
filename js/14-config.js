@@ -1831,11 +1831,11 @@ function Config({
   }, /*#__PURE__*/React.createElement("input", {
     value: ecToken,
     onChange: e => {
-      const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+      const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
       setEcToken(v);
       localStorage.setItem('lc_ec_token', v);
     },
-    placeholder: "Ej: EC4A8F2D",
+    placeholder: "Código de Emma Control (Ej: AB23CD45)",
     style: {
       width: '100%',
       background: "var(--color-background-tertiary)",
@@ -1852,7 +1852,7 @@ function Config({
       textTransform: 'uppercase',
       marginBottom: 5
     }
-  }), ecToken && ecToken.length >= 8 ? /*#__PURE__*/React.createElement("div", {
+  }), ecToken && ecToken.length >= 3 ? /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       alignItems: 'center',
@@ -1869,7 +1869,7 @@ function Config({
       color: "#10d07a",
       fontWeight: 600
     }
-  }, "Vinculado — datos se envían al cerrar el día")) : /*#__PURE__*/React.createElement("div", {
+  }, "Vinculado — se manda al guardar la planilla y al cerrar el día")) : /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       alignItems: 'center',

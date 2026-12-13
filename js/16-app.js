@@ -2189,25 +2189,16 @@ function App() {
         _stockCerrado: true
       });
 
-      // ── Enviar datos del día a Emma Control ──
-      if (ecToken && window.enviarAEmmaControl) {
-        const cobEf = ventasDia.filter(v => v.pago === "contado").reduce((a, v) => a + ((v.pagadoNum != null ? v.pagadoNum : v.neto) || 0), 0);
-        const cobTr = ventasDia.filter(v => v.pago === "transferencia").reduce((a, v) => a + ((v.pagadoNum != null ? v.pagadoNum : v.neto) || 0), 0);
-        const totalCob = Math.round(cobEf + cobTr);
-        const gastosData = (planillaActual.gastos || []).filter(g => g.monto && Number(g.monto) > 0).map(g => ({
-          desc: g.desc || 'Gasto reparto',
-          monto: Number(g.monto),
-          cat: g.cat || 'Otros',
-          metodo: g.metodo || 'efectivo'
-        }));
-        window.enviarAEmmaControl(ecToken, fechaActual, {
-          total: totalCob,
-          efectivo: Math.round(cobEf),
-          transferencia: Math.round(cobTr)
-        }, gastosData);
-      }
+      // El envío a Emma Control ahora sale de la planilla (Guardar planilla
+      // y Cierre del día), ver enviarAEmmaControl en 08-menu.js.
     }
   }, [ventas, noVisitas, clientes, diaActual, fechaActual, planillas, ecToken]);
+
+  // Cobros de deuda → Emma Control comercial, uno por uno (13/12/2026).
+  // Solo encola lo que cambió desde el último envío de este dispositivo.
+  React.useEffect(() => {
+    if (window.srECC && ecToken) window.srECC.revisarCobros(ventas);
+  }, [ventas, ecToken]);
 
   // Leer estado de licencia
   const pinGuardado = (() => {
@@ -2678,6 +2669,10 @@ function App() {
     });
     // Guardar lo borrado para poder "Deshacer" — antes de tocar nada
     const ventasBorradas = ventas.filter(x => idsABorrar.has(x.id));
+    // Cobro que ya fue a Emma Control por su cuenta: sacarlo de allá también.
+    if (window.srECC) ventasBorradas.forEach(x => {
+      if (window.srECC.esAparte(x)) window.srECC.enviarCobro(x, true);
+    });
     // Dejar constancia en Auditoría (Config → Respaldo) de qué se borró —
     // una vez que sale de `ventas` no queda rastro en el historial del
     // cliente, así que si no se registra acá se pierde del todo.
@@ -2996,7 +2991,15 @@ function App() {
     },
     onIrClientesDia: d => {
       setDiaActual(d);
-      const yaIniciado = fechaActual && planillas[`${d}_${fechaActual}`]?.iniciado;
+      // Portado de La Catalina (bug 2026-12-10): si el día pedido es el día
+      // real de HOY, se usa la fecha de hoy aunque haya quedado guardada una
+      // fecha vieja -- si no, las ventas nuevas podían quedar en esa fecha.
+      const NOMBRES_DIA_ICD = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+      const hoyKeyICD = new Date().toLocaleDateString("en-CA");
+      const esHoyICD = NOMBRES_DIA_ICD[new Date().getDay()] === d;
+      const fechaParaUsar = esHoyICD && fechaActual !== hoyKeyICD ? hoyKeyICD : fechaActual;
+      if (fechaParaUsar !== fechaActual) setFechaActual(fechaParaUsar);
+      const yaIniciado = fechaParaUsar && planillas[`${d}_${fechaParaUsar}`]?.iniciado;
       setOrigenClientes(yaIniciado ? "menu" : null);
       irA(yaIniciado ? "clientes" : "selectorFechaClientes");
     }
@@ -3050,6 +3053,7 @@ function App() {
     fecha: fechaActual,
     ventas: ventas.filter(v => v.fechaKey === fechaActual),
     todasLasVentas: ventas,
+    planillasPorDiaFecha: planillas,
     dispMovs: dispMovs.filter(m => m.fechaKey === fechaActual),
     clientes: clientes,
     planilla: planillas[`${diaActual}_${fechaActual}`] || planillaDiaVacia(),
@@ -3159,9 +3163,12 @@ function App() {
     clientes: clientes.filter(c => c.dia === diaActual && !c._retirado),
     dia: diaActual,
     fecha: fechaActual,
-    ventas: ventas.filter(v => v.fechaKey === fechaActual && v.dia === diaActual),
+    // Portado de La Catalina (2026-12-09): un cliente de este día atendido
+    // hoy en un reparto combinado con otro día ya no queda como pendiente
+    // (se filtra solo por fecha; la lista ya son solo los clientes del día).
+    ventas: ventas.filter(v => v.fechaKey === fechaActual),
     todasVentas: ventas,
-    noVisitas: (noVisitas || []).filter(v => v.dia === diaActual && v.fecha === fechaActual),
+    noVisitas: (noVisitas || []).filter(v => v.fecha === fechaActual),
     productos: productos,
     onGuardarVenta: (clienteIdVenta, ...args) => registrarVenta(clienteIdVenta, ...args),
     onCambiarDispenserCliente: (id, delta) => {
